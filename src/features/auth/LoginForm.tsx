@@ -25,17 +25,14 @@ export const LoginForm = () => {
             const res = await signIn('credentials', {
                 id,
                 password,
-                redirect: false
+                callbackUrl: '/',
+                redirect: true
             });
 
+            // If redirect is true, signIn typically doesn't return much here on success 
+            // as the page initiates navigation.
             if (res?.error) {
                 setError('ID o contraseña incorrectos');
-                setIsLoading(false);
-            } else if (res?.ok) {
-                router.push('/');
-                // Don't set isLoading to false here to prevent rapid double-clicks while redirecting
-            } else {
-                setError('Error desconocido al iniciar sesión');
                 setIsLoading(false);
             }
         } catch (err) {
