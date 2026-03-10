@@ -17,6 +17,7 @@ import {
     Draggable,
     DropResult
 } from '@hello-pangea/dnd';
+import { ALLOWED_TRANSITIONS } from '@/constants/status';
 
 export const DashboardPage = () => {
     const [orders, setOrders] = useState<Order[]>([]);
@@ -46,23 +47,56 @@ export const DashboardPage = () => {
     }, []);
 
     const onDragEnd = async (result: DropResult) => {
-        const { source, destination } = result;
+        const { source, destination, draggableId } = result;
         if (!destination) return;
-        if (source.droppableId === destination.droppableId && source.index === destination.index) return;
 
-        if (source.droppableId.startsWith('droppable-')) {
-            const status = source.droppableId.replace('droppable-', '') as OrderStatus;
+        const sourceStatus = source.droppableId.replace('droppable-', '') as OrderStatus;
+        const destStatus = destination.droppableId.replace('droppable-', '') as OrderStatus;
+
+        if (source.droppableId === destination.droppableId) {
+            if (source.index === destination.index) return;
+            // Local reorder within the same status
             const newOrders = [...orders];
-            const statusOrders = newOrders.filter(o => o.status === status);
-            const otherOrders = newOrders.filter(o => o.status !== status);
+            const statusOrders = newOrders.filter(o => o.status === sourceStatus);
+            const otherOrders = newOrders.filter(o => o.status !== sourceStatus);
 
             const [moved] = statusOrders.splice(source.index, 1);
             statusOrders.splice(destination.index, 0, moved);
 
             setOrders([...otherOrders, ...statusOrders]);
+            return;
+        }
 
-            // Note: For real reordering persistence, we'd need a 'priority' field in DB
-            // and an API to update it. For now it's local reorder.
+        // Change status across lists
+        const allowed = ALLOWED_TRANSITIONS[sourceStatus]?.includes(destStatus);
+
+        // If they drop it in PENDING and it was INICIO... wait INICIO is just the /ingreso form.
+        if (allowed) {
+            handleUpdateStatus(draggableId, destStatus);
+        } else {
+            alert(`No puedes pasar una orden de ${STATUS_LABELS[sourceStatus]} a ${STATUS_LABELS[destStatus]}`);
+        }
+    };
+
+    const handleUpdateStatus = async (id: string, newStatus: OrderStatus) => {
+        const previousOrders = [...orders];
+        // Optimistic update
+        setOrders(prev => prev.map(o => o.id === id ? { ...o, status: newStatus } : o));
+
+        try {
+            const response = await fetch(`/api/orders/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            });
+
+            if (!response.ok) {
+                setOrders(previousOrders);
+                alert("Error al actualizar el estado");
+            }
+        } catch (error) {
+            setOrders(previousOrders);
+            alert("Error de conexión");
         }
     };
 
@@ -196,6 +230,7 @@ export const DashboardPage = () => {
                                                                         order={order}
                                                                         onDelete={handleDeleteOrder}
                                                                         onUpdateObservations={handleUpdateObservations}
+                                                                        onUpdateStatus={handleUpdateStatus}
                                                                         dragHandleProps={provided.dragHandleProps}
                                                                     />
                                                                 </div>

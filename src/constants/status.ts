@@ -19,6 +19,16 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   [OrderStatus.DELIVERED]: 'Entregado'
 };
 
+export const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  [OrderStatus.PENDING]: [OrderStatus.PRODUCTION],
+  [OrderStatus.PRODUCTION]: [OrderStatus.TINTING, OrderStatus.QUALITY],
+  [OrderStatus.TINTING]: [OrderStatus.QUALITY, OrderStatus.REWORKS],
+  [OrderStatus.QUALITY]: [OrderStatus.BILLING, OrderStatus.REWORKS],
+  [OrderStatus.REWORKS]: [OrderStatus.PRODUCTION],
+  [OrderStatus.BILLING]: [OrderStatus.DELIVERED],
+  [OrderStatus.DELIVERED]: []
+};
+
 export const STATUS_ORDER = [
   OrderStatus.PENDING,
   OrderStatus.PRODUCTION,

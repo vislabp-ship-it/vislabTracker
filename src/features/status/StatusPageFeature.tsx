@@ -1,7 +1,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Order } from '@/types/order';
 import { OrderCard } from '@/components/orders/OrderCard';
 import { OrderStatus, STATUS_LABELS } from '@/constants/status';
@@ -12,11 +12,39 @@ import { es } from 'date-fns/locale';
 
 interface StatusPageProps {
     status: OrderStatus;
-    orders: Order[];
+    initialOrders: Order[];
 }
 
-export const StatusPageFeature = ({ status, orders }: StatusPageProps) => {
+export const StatusPageFeature = ({ status, initialOrders }: StatusPageProps) => {
     const isDelivered = status === OrderStatus.DELIVERED;
+    const [orders, setOrders] = useState<Order[]>(initialOrders);
+
+    // Update if props change
+    useEffect(() => {
+        setOrders(initialOrders);
+    }, [initialOrders]);
+
+    const handleUpdateStatus = async (id: string, newStatus: OrderStatus) => {
+        const previousOrders = [...orders];
+        // Optimistic update: remove it from current list since it changed status
+        setOrders(prev => prev.filter(o => o.id !== id));
+
+        try {
+            const response = await fetch(`/api/orders/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            });
+
+            if (!response.ok) {
+                setOrders(previousOrders);
+                alert("Error al actualizar el estado");
+            }
+        } catch (error) {
+            setOrders(previousOrders);
+            alert("Error de conexión");
+        }
+    };
 
     return (
         <main className="min-h-screen bg-[#fcfcfd] pb-20">
@@ -55,16 +83,16 @@ export const StatusPageFeature = ({ status, orders }: StatusPageProps) => {
                 </header>
 
                 {/* Grid Section */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
                     {orders.length > 0 ? (
                         orders.map(order => (
                             <div key={order.id} className="relative group">
                                 {isDelivered && (
-                                    <div className="absolute -top-3 -right-3 z-10 px-3 py-1.5 rounded-full bg-green-500 text-white text-[10px] font-black uppercase tracking-wider shadow-lg shadow-green-100 ring-2 ring-white">
-                                        Entregado hace {formatDistanceToNow(new Date(order.deliveredAt || order.updatedAt), { locale: es })}
+                                    <div className="absolute -top-2.5 left-4 z-10 px-2.5 py-0.5 rounded-md bg-green-100 border border-green-200 text-green-700 text-[9px] font-black uppercase tracking-widest shadow-sm">
+                                        Hace {formatDistanceToNow(new Date(order.deliveredAt || order.updatedAt), { locale: es })}
                                     </div>
                                 )}
-                                <OrderCard order={order} />
+                                <OrderCard order={order} onUpdateStatus={handleUpdateStatus} />
                             </div>
                         ))
                     ) : (

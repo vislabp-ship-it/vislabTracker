@@ -1,15 +1,19 @@
 
 import { prisma } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 
 export async function POST(req: Request) {
     try {
         const body = await req.json();
+        const now = new Date();
         const task = await prisma.task.create({
             data: {
+                id: randomUUID(),
                 description: body.description,
                 daysToDeliver: body.daysToDeliver,
-                owner: body.owner
+                owner: body.owner,
+                updatedAt: now,
             }
         });
         return NextResponse.json(task);

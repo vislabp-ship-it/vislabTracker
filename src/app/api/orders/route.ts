@@ -1,17 +1,21 @@
 
 import { prisma } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 
 export async function POST(req: Request) {
     try {
         const body = await req.json();
+        const now = new Date();
         const order = await prisma.order.create({
             data: {
+                id: randomUUID(),
                 orderNumber: body.orderNumber,
                 branch: body.branch,
                 invoice: body.invoice,
                 startDate: new Date(body.startDate),
-                status: "PENDIENTE"
+                status: body.status || "PENDIENTE",
+                updatedAt: now,
             }
         });
         return NextResponse.json(order);

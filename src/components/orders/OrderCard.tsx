@@ -4,18 +4,20 @@
 import React, { useState } from 'react';
 import { Order } from '@/types/order';
 import { cn } from '@/lib/utils';
-import { Save, Calendar, Landmark, ReceiptText, MessageSquare, Trash2, ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
+import { Save, Calendar, Landmark, ReceiptText, Trash2, ChevronDown, ChevronUp, GripVertical, ArrowRightCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ALLOWED_TRANSITIONS, OrderStatus, STATUS_LABELS } from '@/constants/status';
 
 interface OrderCardProps {
     order: Order;
     onUpdateObservations?: (id: string, obs: string) => Promise<boolean | void>;
     onDelete?: (id: string) => void;
+    onUpdateStatus?: (id: string, newStatus: OrderStatus) => Promise<void>;
     dragHandleProps?: any;
 }
 
-export const OrderCard = ({ order, onUpdateObservations, onDelete, dragHandleProps }: OrderCardProps) => {
+export const OrderCard = ({ order, onUpdateObservations, onDelete, onUpdateStatus, dragHandleProps }: OrderCardProps) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const [observations, setObservations] = useState(order.observations || '');
     const [isSaving, setIsSaving] = useState(false);
@@ -63,42 +65,44 @@ export const OrderCard = ({ order, onUpdateObservations, onDelete, dragHandlePro
             {/* Mini View */}
             <div
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="flex items-center justify-between p-3 md:p-4 cursor-pointer select-none"
+                className="flex items-center justify-between p-3 md:p-4 cursor-pointer select-none gap-2"
             >
-                <div className="flex items-center gap-3">
-                    <div {...dragHandleProps} className="p-1 text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing">
+                <div className="flex items-center gap-2 md:gap-3 min-w-0">
+                    <div {...dragHandleProps} className="p-1 text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing flex-shrink-0">
                         <GripVertical className="h-4 w-4" />
                     </div>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col min-w-0">
                         <span className="text-[10px] font-black uppercase tracking-tight text-gray-400 leading-none mb-1">Orden</span>
-                        <span className="text-lg font-black tracking-tight leading-none text-gray-900">#{order.orderNumber}</span>
+                        <span className="text-base md:text-lg font-black tracking-tight leading-none text-gray-900 truncate">#{order.orderNumber}</span>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
                     {/* Info Breve */}
                     {!isExpanded && (
-                        <div className="hidden sm:flex items-center gap-3">
-                            <div className="flex items-center gap-1 text-xs font-bold text-gray-500">
-                                <Landmark className="h-3 w-3 opacity-50" />
-                                {order.branch}
+                        <div className="hidden sm:flex items-center gap-2 md:gap-3 min-w-0 max-w-[120px] lg:max-w-none">
+                            <div className="flex items-center gap-1 text-xs font-bold text-gray-500 truncate">
+                                <Landmark className="h-3 w-3 flex-shrink-0 opacity-50" />
+                                <span className="truncate">{order.branch}</span>
                             </div>
-                            <div className="h-3 w-[1px] bg-gray-100" />
-                            <div className="flex items-center gap-1 text-xs font-bold text-gray-500">
-                                <ReceiptText className="h-3 w-3 opacity-50" />
-                                {order.invoice}
+                            <div className="h-3 w-[1px] bg-gray-100 flex-shrink-0" />
+                            <div className="flex items-center gap-1 text-xs font-bold text-gray-500 truncate">
+                                <ReceiptText className="h-3 w-3 flex-shrink-0 opacity-50" />
+                                <span className="truncate">{order.invoice}</span>
                             </div>
                         </div>
                     )}
 
                     <div className={cn(
-                        "flex h-8 w-14 items-center justify-center rounded-lg font-black text-xs border shadow-sm",
+                        "flex h-7 w-12 md:h-8 md:w-14 items-center justify-center rounded-lg font-black text-xs border shadow-sm flex-shrink-0",
                         statusColor
                     )}>
                         {daysRemaining}d
                     </div>
 
-                    {isExpanded ? <ChevronUp className="h-5 w-5 text-gray-400" /> : <ChevronDown className="h-5 w-5 text-gray-400" />}
+                    <div className="flex-shrink-0">
+                        {isExpanded ? <ChevronUp className="h-5 w-5 text-gray-400" /> : <ChevronDown className="h-5 w-5 text-gray-400" />}
+                    </div>
                 </div>
             </div>
 
@@ -158,11 +162,31 @@ export const OrderCard = ({ order, onUpdateObservations, onDelete, dragHandlePro
                                 <button
                                     onClick={handleSave}
                                     disabled={isSaving}
-                                    className="w-full flex items-center justify-center gap-2 h-12 rounded-2xl bg-blue-600 text-white text-sm font-black shadow-lg shadow-blue-100 transition-all hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50"
+                                    className="flex-1 flex items-center justify-center gap-2 h-12 rounded-2xl bg-blue-600 text-white text-sm font-black shadow-lg shadow-blue-100 transition-all hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50"
                                 >
                                     <Save className="h-4 w-4" />
-                                    {isSaving ? "Guardando..." : "Guardar Cambios"}
+                                    {isSaving ? "Guardando..." : "Guardar Observaciones"}
                                 </button>
+                                {ALLOWED_TRANSITIONS[order.status]?.length > 0 && (
+                                    <div className="flex flex-col gap-2 pt-2 border-t border-gray-200/50 mt-4">
+                                        <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest text-center">Avanzar o retroceder:</span>
+                                        <div className="flex flex-wrap gap-2 justify-center">
+                                            {ALLOWED_TRANSITIONS[order.status].map(nextStatus => (
+                                                <button
+                                                    key={nextStatus}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onUpdateStatus?.(order.id, nextStatus);
+                                                    }}
+                                                    className="flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs font-black text-gray-700 hover:border-blue-500 hover:text-blue-600 transition-colors shadow-sm"
+                                                >
+                                                    <ArrowRightCircle className="h-3.5 w-3.5" />
+                                                    {STATUS_LABELS[nextStatus]}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </motion.div>

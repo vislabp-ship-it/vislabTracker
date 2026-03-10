@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation';
 import {
     Package, ClipboardList, Send, Calendar,
     Landmark, ReceiptText, ArrowLeft, Clock,
-    Loader2, ShieldCheck
+    Loader2, ShieldCheck, Activity
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { OrderStatus, STATUS_LABELS } from '@/constants/status';
 
 export default function EntryPage() {
     const router = useRouter();
@@ -26,6 +27,7 @@ export default function EntryPage() {
         branch: '',
         invoice: '',
         startDate: new Date().toISOString().split('T')[0],
+        status: OrderStatus.PRODUCTION,
     });
 
     const [taskData, setTaskData] = useState({
@@ -137,6 +139,22 @@ export default function EntryPage() {
                                         placeholder="Ej. 25489"
                                         className="w-full h-14 md:h-16 px-6 bg-gray-50 border-0 rounded-2xl focus:ring-4 focus:ring-blue-100 transition-all text-base md:text-lg font-bold text-black placeholder:text-black/30"
                                     />
+                                </div>
+
+                                <div className="space-y-3">
+                                    <label className="flex items-center gap-2 text-sm font-black text-black ml-1">
+                                        <Activity className="h-4 w-4 opacity-40 text-black" />
+                                        Estado Inicial
+                                    </label>
+                                    <select
+                                        required
+                                        value={orderData.status}
+                                        onChange={(e) => setOrderData({ ...orderData, status: e.target.value as OrderStatus })}
+                                        className="w-full h-14 md:h-16 px-6 bg-gray-50 border-0 rounded-2xl focus:ring-4 focus:ring-blue-100 transition-all text-base md:text-lg font-bold text-black"
+                                    >
+                                        <option value={OrderStatus.PRODUCTION}>{STATUS_LABELS[OrderStatus.PRODUCTION]}</option>
+                                        <option value={OrderStatus.PENDING}>{STATUS_LABELS[OrderStatus.PENDING]} (Problema con la orden)</option>
+                                    </select>
                                 </div>
 
                                 <div className="space-y-3">
