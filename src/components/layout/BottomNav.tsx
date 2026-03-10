@@ -1,0 +1,65 @@
+
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import { Home, PlusSquare, BarChart3, Settings, Search } from 'lucide-react';
+import { useSession } from 'next-auth/react';
+
+const NAV_ITEMS = [
+    { label: 'Inicio', icon: Home, path: '/' },
+    { label: 'Buscar', icon: Search, path: '/search' },
+    { label: 'Nuevo', icon: PlusSquare, path: '/ingreso', primary: true },
+    { label: 'Estados', icon: BarChart3, path: '/status/pendiente' },
+    { label: 'Ajustes', icon: Settings, path: '/settings' },
+];
+
+export const BottomNav = () => {
+    const { data: session } = useSession();
+    const pathname = usePathname();
+
+    const isAdmin = session?.user?.email === 'admin@vistracker.com';
+    const filteredItems = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(item => item.path !== '/settings');
+
+    return (
+        <div className="fixed bottom-0 left-0 right-0 z-50 block lg:hidden">
+            <div className="mx-4 mb-6 relative">
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[2.5rem] shadow-[0_8px_32px_rgba(0,0,0,0.12)] border border-white/20" />
+                <nav className="relative flex items-center justify-around h-20 px-4">
+                    {filteredItems.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = pathname === item.path;
+
+                        if (item.primary) {
+                            return (
+                                <Link
+                                    key={item.path}
+                                    href={item.path}
+                                    className="relative -top-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200 transition-transform active:scale-90"
+                                >
+                                    <Icon className="h-8 w-8 stroke-[2.5px]" />
+                                </Link>
+                            );
+                        }
+
+                        return (
+                            <Link
+                                key={item.path}
+                                href={item.path}
+                                className={cn(
+                                    "flex flex-col items-center justify-center gap-1 transition-all duration-300",
+                                    isActive ? "text-blue-600 scale-110" : "text-gray-400 hover:text-gray-600"
+                                )}
+                            >
+                                <Icon className={cn("h-6 w-6", isActive ? "stroke-[2.5px]" : "stroke-[2px]")} />
+                                <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
+                            </Link>
+                        );
+                    })}
+                </nav>
+            </div>
+        </div>
+    );
+};

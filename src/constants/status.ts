@@ -39,4 +39,5 @@ export const NAV_LINKS = [
   { label: 'Facturación', path: '/status/facturacion' },
   { label: 'Retrabajos', path: '/status/retrabajos' },
   { label: 'Entregado', path: '/status/entregado' },
+  { label: 'Ajustes', path: '/settings' },
 ];

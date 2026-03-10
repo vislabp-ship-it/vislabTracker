@@ -1,12 +1,12 @@
 
+generator client {
+  provider = "prisma-client-js"
+}
+
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-}
-
-generator client {
-  provider = "prisma-client-js"
 }
 
 model User {
@@ -22,7 +22,7 @@ model Order {
   branch       String
   invoice      String
   startDate    DateTime  @default(now())
-  status       String    @default("PENDIENTE") // Pendiente, Produccion, etc. Use OrderStatus enum in code
+  status       String    @default("PENDIENTE")
   observations String?   @db.Text
   deliveredAt  DateTime?
   createdAt    DateTime  @default(now())
@@ -33,6 +33,25 @@ model Task {
   id           String   @id @default(cuid())
   description  String
   daysToDeliver Int
+  owner        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Worker {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model TaskOwner {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
 }

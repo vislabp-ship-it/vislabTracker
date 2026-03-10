@@ -5,6 +5,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 // In a real app, I'd check DB. Here I'll mock one for the demo 
 // and the user can later sync it with Prisma.
 export const authOptions = {
+    secret: process.env.NEXTAUTH_SECRET,
     providers: [
         CredentialsProvider({
             name: "Credentials",

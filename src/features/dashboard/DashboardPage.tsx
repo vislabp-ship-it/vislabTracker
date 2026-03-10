@@ -1,189 +1,251 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Order, Task } from '@/types/order';
 import { OrderCard } from '@/components/orders/OrderCard';
-import { OrderStatus, STATUS_LABELS } from '@/constants/status';
+import { OrderStatus, STATUS_LABELS, STATUS_ORDER } from '@/constants/status';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Plus, ListTodo, Layers, Timer } from 'lucide-react';
-
-// Mock Data
-const MOCK_ORDERS: Order[] = [
-    {
-        id: '1',
-        orderNumber: '25401',
-        branch: 'Central',
-        invoice: 'INV-001',
-        startDate: new Date().toISOString(),
-        status: OrderStatus.PENDING,
-        observations: 'Urgente para cliente VIP',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    },
-    {
-        id: '2',
-        orderNumber: '25402',
-        branch: 'Norte',
-        invoice: 'INV-002',
-        startDate: new Date(Date.now() - 86400000).toISOString(),
-        status: OrderStatus.PRODUCTION,
-        observations: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    },
-    {
-        id: '3',
-        orderNumber: '25403',
-        branch: 'Sur',
-        invoice: 'INV-003',
-        startDate: new Date(Date.now() - 86400000 * 2).toISOString(),
-        status: OrderStatus.REWORKS,
-        observations: 'Error en medida de cilindro',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    }
-];
-
-const MOCK_TASKS: Task[] = [
-    {
-        id: 't1',
-        description: 'Revisar inventario de bases',
-        daysToDeliver: 3,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    },
-    {
-        id: 't2',
-        description: 'Mantenimiento de máquina de teñido',
-        daysToDeliver: 1,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    }
-];
-
-const StatusGroup = ({
-    status,
-    orders,
-    isOpen,
-    onToggle
-}: {
-    status: OrderStatus,
-    orders: Order[],
-    isOpen: boolean,
-    onToggle: () => void
-}) => {
-    if (status === OrderStatus.DELIVERED) return null;
-
-    return (
-        <div className="mb-4 bg-white/40 ring-1 ring-black/5 rounded-2xl overflow-hidden shadow-sm transition-all duration-300 hover:shadow-md">
-            <button
-                onClick={onToggle}
-                className="flex w-full items-center justify-between p-4 hover:bg-white/60 transition-colors"
-            >
-                <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-black/5">
-                        {isOpen ? <ChevronDown className="h-5 w-5 text-gray-500" /> : <ChevronRight className="h-5 w-5 text-gray-500" />}
-                    </div>
-                    <span className="text-lg font-bold text-gray-800">{STATUS_LABELS[status]}</span>
-                    <span className="flex h-5 items-center justify-center rounded-full bg-blue-100 px-2.5 text-xs font-black text-blue-700">
-                        {orders.length}
-                    </span>
-                </div>
-            </button>
-
-            {isOpen && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 p-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                    {orders.length > 0 ? (
-                        orders.map(order => (
-                            <OrderCard key={order.id} order={order} />
-                        ))
-                    ) : (
-                        <div className="flex flex-col items-center justify-center py-8 opacity-40 grayscale italic">
-                            Sin órdenes en este estado
-                        </div>
-                    )}
-                </div>
-            )}
-        </div>
-    );
-};
+import {
+    Plus, ListTodo, Layers, Timer, Trash2,
+    AlertCircle, TrendingUp, Loader2
+} from 'lucide-react';
+import {
+    DragDropContext,
+    Droppable,
+    Draggable,
+    DropResult
+} from '@hello-pangea/dnd';
 
 export const DashboardPage = () => {
-    const [openStatuses, setOpenStatuses] = useState<Record<string, boolean>>({
-        [OrderStatus.PENDING]: true,
-        [OrderStatus.PRODUCTION]: true,
-        [OrderStatus.REWORKS]: true,
-    });
+    const [orders, setOrders] = useState<Order[]>([]);
+    const [tasks, setTasks] = useState<Task[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const toggleStatus = (status: string) => {
-        setOpenStatuses(prev => ({ ...prev, [status]: !prev[status] }));
+    const fetchData = async () => {
+        try {
+            const [ordersRes, tasksRes] = await Promise.all([
+                fetch('/api/orders'),
+                fetch('/api/tasks')
+            ]);
+            const ordersData = await ordersRes.json();
+            const tasksData = await tasksRes.json();
+
+            if (!ordersData.error) setOrders(ordersData);
+            if (!tasksData.error) setTasks(tasksData);
+        } catch (error) {
+            console.error("Error loading dashboard data:", error);
+        } finally {
+            setIsLoading(false);
+        }
     };
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const onDragEnd = async (result: DropResult) => {
+        const { source, destination } = result;
+        if (!destination) return;
+        if (source.droppableId === destination.droppableId && source.index === destination.index) return;
+
+        if (source.droppableId.startsWith('droppable-')) {
+            const status = source.droppableId.replace('droppable-', '') as OrderStatus;
+            const newOrders = [...orders];
+            const statusOrders = newOrders.filter(o => o.status === status);
+            const otherOrders = newOrders.filter(o => o.status !== status);
+
+            const [moved] = statusOrders.splice(source.index, 1);
+            statusOrders.splice(destination.index, 0, moved);
+
+            setOrders([...otherOrders, ...statusOrders]);
+
+            // Note: For real reordering persistence, we'd need a 'priority' field in DB
+            // and an API to update it. For now it's local reorder.
+        }
+    };
+
+    const handleDeleteOrder = async (id: string) => {
+        if (window.confirm('¿Eliminar esta orden?')) {
+            try {
+                const response = await fetch(`/api/orders/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    setOrders(prev => prev.filter(o => o.id !== id));
+                } else {
+                    alert("Error al eliminar la orden");
+                }
+            } catch (error) {
+                alert("Error de conexión");
+            }
+        }
+    };
+
+    const handleDeleteTask = async (id: string) => {
+        if (window.confirm('¿Eliminar esta tarea?')) {
+            try {
+                const response = await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    setTasks(prev => prev.filter(t => t.id !== id));
+                } else {
+                    alert("Error al eliminar la tarea");
+                }
+            } catch (error) {
+                alert("Error de conexión");
+            }
+        }
+    };
+
+    const handleUpdateObservations = async (id: string, observations: string) => {
+        try {
+            const response = await fetch(`/api/orders/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ observations })
+            });
+
+            if (response.ok) {
+                const updatedOrder = await response.json();
+                setOrders(prev => prev.map(o => o.id === id ? updatedOrder : o));
+                return true;
+            } else {
+                alert("Error al guardar observaciones");
+                return false;
+            }
+        } catch (error) {
+            alert("Error de conexión");
+            return false;
+        }
+    };
+
+    if (isLoading) {
+        return (
+            <div className="flex h-[80vh] items-center justify-center">
+                <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
+            </div>
+        );
+    }
+
+    const stats = [
+        { label: 'Total Activas', value: orders.length, icon: Layers, color: 'text-blue-600', bg: 'bg-blue-50' },
+        { label: 'En Producción', value: orders.filter(o => o.status === OrderStatus.PRODUCTION).length, icon: TrendingUp, color: 'text-amber-600', bg: 'bg-amber-50' },
+        { label: 'Retrabajos', value: orders.filter(o => o.status === OrderStatus.REWORKS).length, icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
+        { label: 'Tareas', value: tasks.length, icon: ListTodo, color: 'text-purple-600', bg: 'bg-purple-50' },
+    ];
 
     return (
         <main className="min-h-screen bg-[#fcfcfd] pb-20">
-            <div className="mx-auto max-w-[1600px] px-6 lg:px-12 py-10">
-
-                {/* Top Header */}
-                <header className="mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
+            <div className="mx-auto max-w-[1600px] px-4 md:px-12 py-6 md:py-10">
+                <header className="mb-8 md:mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
                     <div className="space-y-1">
-                        <h1 className="text-4xl font-black tracking-tight text-gray-900 lg:text-5xl">Panel de Control</h1>
-                        <p className="text-lg font-medium text-gray-400">Gereciona y monitorea el flujo de producción de VisTracker</p>
+                        <h1 className="text-3xl font-black tracking-tight text-gray-900 lg:text-5xl">Panel de Control</h1>
+                        <p className="text-base md:text-lg font-medium text-gray-400">Prioriza y gestiona el flujo de trabajo</p>
                     </div>
-                    <Link href="/ingreso" className="flex items-center gap-2 rounded-2xl bg-blue-600 px-8 py-4 font-black text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 hover:shadow-xl active:scale-95">
+                    <Link href="/ingreso" className="hidden md:flex items-center gap-2 rounded-2xl bg-blue-600 px-8 py-4 font-black text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 hover:shadow-xl active:scale-95">
                         <Plus className="h-5 w-5 stroke-[3px]" />
-                        Añadir Orden / Tarea
+                        Nueva Orden / Tarea
                     </Link>
                 </header>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
-                    {/* Column 1: Active Orders */}
-                    <section className="lg:col-span-8 flex flex-col gap-2">
-                        <div className="flex items-center gap-3 mb-4 px-2">
-                            <Layers className="h-6 w-6 text-blue-500 opacity-60" />
-                            <h2 className="text-2xl font-black text-gray-900 tracking-tight">Órdenes Activas</h2>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-10 md:mb-14">
+                    {stats.map((stat) => (
+                        <div key={stat.label} className="group flex flex-col gap-3 rounded-[2rem] bg-white p-6 md:p-8 shadow-sm ring-1 ring-black/5 transition-all hover:shadow-xl hover:-translate-y-1">
+                            <div className={cn("flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm", stat.bg)}>
+                                <stat.icon className={cn("h-6 w-6", stat.color)} />
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-3xl font-black text-gray-900">{stat.value}</span>
+                                <span className="text-xs font-bold uppercase tracking-widest text-gray-400">{stat.label}</span>
+                            </div>
                         </div>
-                        {(Object.values(OrderStatus).filter(s => s !== OrderStatus.DELIVERED) as OrderStatus[]).map(status => (
-                            <StatusGroup
-                                key={status}
-                                status={status}
-                                orders={MOCK_ORDERS.filter(o => o.status === status)}
-                                isOpen={!!openStatuses[status]}
-                                onToggle={() => toggleStatus(status)}
-                            />
-                        ))}
-                    </section>
-
-                    {/* Column 2: Tasks List */}
-                    <aside className="lg:col-span-4 sticky top-28">
-                        <div className="flex items-center gap-3 mb-6 px-2">
-                            <ListTodo className="h-6 w-6 text-purple-500 opacity-60" />
-                            <h2 className="text-2xl font-black text-gray-900 tracking-tight">Tareas Pendientes</h2>
-                        </div>
-                        <div className="flex flex-col gap-4 rounded-[2rem] border-2 border-dashed border-gray-100 p-6 bg-white/30">
-                            {MOCK_TASKS.map(task => (
-                                <div key={task.id} className="group flex items-center justify-between rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5 transition-all hover:shadow-md hover:ring-blue-200">
-                                    <div className="flex flex-col gap-1 pr-4">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-purple-600">Tarea Directa</span>
-                                        <span className="font-bold text-gray-800 line-clamp-2">{task.description}</span>
-                                    </div>
-                                    <div className="flex flex-col items-center justify-center min-w-[70px] rounded-xl bg-purple-50 p-2 text-purple-700 ring-1 ring-purple-100">
-                                        <Timer className="h-4 w-4 mb-0.5" />
-                                        <span className="text-xs font-black">{task.daysToDeliver} días</span>
-                                    </div>
-                                </div>
-                            ))}
-
-                            <Link href="/ingreso" className="flex items-center justify-center gap-2 rounded-2xl py-6 border-2 border-dashed border-gray-100 text-gray-400 font-bold hover:border-blue-200 hover:text-blue-500 hover:bg-blue-50/10 transition-all group">
-                                <Plus className="h-5 w-5 transition-transform group-hover:rotate-90" />
-                                Crear nueva tarea rápida
-                            </Link>
-                        </div>
-                    </aside>
-
+                    ))}
                 </div>
+
+                <DragDropContext onDragEnd={onDragEnd}>
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+
+                        <section className="lg:col-span-8 space-y-10">
+                            {STATUS_ORDER.filter(s => s !== OrderStatus.DELIVERED).map(status => {
+                                const statusOrders = orders.filter(o => o.status === status);
+                                return (
+                                    <div key={status} className="space-y-4">
+                                        <div className="flex items-center justify-between px-2">
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-3 w-3 rounded-full bg-blue-500" />
+                                                <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">{STATUS_LABELS[status]}</h2>
+                                                <span className="bg-gray-100 text-gray-500 text-[10px] font-black px-2 py-0.5 rounded-full">{statusOrders.length}</span>
+                                            </div>
+                                        </div>
+
+                                        <Droppable droppableId={`droppable-${status}`}>
+                                            {(provided) => (
+                                                <div
+                                                    {...provided.droppableProps}
+                                                    ref={provided.innerRef}
+                                                    className="flex flex-col gap-3 p-2 rounded-[2.5rem] bg-gray-50/50 border-2 border-dashed border-gray-100 min-h-[100px]"
+                                                >
+                                                    {statusOrders.map((order, index) => (
+                                                        <Draggable key={order.id} draggableId={order.id} index={index}>
+                                                            {(provided) => (
+                                                                <div
+                                                                    ref={provided.innerRef}
+                                                                    {...provided.draggableProps}
+                                                                    style={{ ...provided.draggableProps.style }}
+                                                                >
+                                                                    <OrderCard
+                                                                        order={order}
+                                                                        onDelete={handleDeleteOrder}
+                                                                        onUpdateObservations={handleUpdateObservations}
+                                                                        dragHandleProps={provided.dragHandleProps}
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </Draggable>
+                                                    ))}
+                                                    {provided.placeholder}
+                                                </div>
+                                            )}
+                                        </Droppable>
+                                    </div>
+                                );
+                            })}
+                        </section>
+
+                        <aside className="lg:col-span-4 lg:sticky lg:top-28">
+                            <div className="flex items-center gap-3 mb-6 px-2">
+                                <ListTodo className="h-6 w-6 text-purple-500 opacity-60" />
+                                <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">Tareas</h2>
+                            </div>
+                            <div className="flex flex-col gap-4 rounded-[2.5rem] bg-gray-50/50 border-2 border-dashed border-gray-100 p-6">
+                                {tasks.map(task => (
+                                    <div key={task.id} className="group flex items-center justify-between rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5 transition-all hover:shadow-md">
+                                        <div className="flex items-center gap-4 pr-4">
+                                            <button
+                                                onClick={() => handleDeleteTask(task.id)}
+                                                className="opacity-0 group-hover:opacity-100 h-8 w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 transition-all hover:bg-red-100"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                            <div className="flex flex-col gap-1">
+                                                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600">{task.owner || 'Tarea'}</span>
+                                                <span className="font-bold text-gray-800 line-clamp-2">{task.description}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-center justify-center min-w-[70px] rounded-xl bg-purple-50 p-2 text-purple-700 ring-1 ring-purple-100">
+                                            <Timer className="h-4 w-4 mb-0.5" />
+                                            <span className="text-xs font-black">{task.daysToDeliver}d</span>
+                                        </div>
+                                    </div>
+                                ))}
+
+                                <Link href="/ingreso" className="flex items-center justify-center gap-2 rounded-2xl py-6 border-2 border-dashed border-gray-100 text-gray-400 font-bold hover:border-blue-200 hover:text-blue-500 hover:bg-blue-50/10 transition-all group">
+                                    <Plus className="h-5 w-5 transition-transform group-hover:rotate-90" />
+                                    Nueva tarea
+                                </Link>
+                            </div>
+                        </aside>
+                    </div>
+                </DragDropContext>
             </div>
         </main>
     );

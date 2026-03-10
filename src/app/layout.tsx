@@ -1,11 +1,13 @@
+
 "use client";
 
-import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
+import { BottomNav } from "@/components/layout/BottomNav";
 import { usePathname } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
+import { cn } from "@/lib/utils";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,7 +34,10 @@ export default function RootLayout({
       >
         <SessionProvider>
           {!isLoginPage && <Navbar />}
-          {children}
+          <div className={cn(isLoginPage ? "" : "pb-24 lg:pb-0")}>
+            {children}
+          </div>
+          {!isLoginPage && <BottomNav />}
         </SessionProvider>
       </body>
     </html>

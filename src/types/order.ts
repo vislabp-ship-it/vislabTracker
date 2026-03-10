@@ -18,6 +18,7 @@ export interface Task {
     id: string;
     description: string;
     daysToDeliver: number; // For the counter
+    owner?: string;
     createdAt: string;
     updatedAt: string;
 }

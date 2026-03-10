@@ -7,9 +7,14 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { NAV_LINKS } from '@/constants/status';
 import { Eye, LogOut, User } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 
 export const Navbar = () => {
+    const { data: session } = useSession();
     const pathname = usePathname();
+
+    const isAdmin = session?.user?.email === 'admin@vistracker.com';
+    const filteredLinks = isAdmin ? NAV_LINKS : NAV_LINKS.filter(link => link.path !== '/settings');
 
     return (
         <nav className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white/80 backdrop-blur-md">
@@ -26,7 +31,7 @@ export const Navbar = () => {
                 </div>
 
                 <div className="hidden lg:flex lg:items-center lg:gap-1">
-                    {NAV_LINKS.map((link) => {
+                    {filteredLinks.map((link) => {
                         const isActive = pathname === link.path || (link.path !== '/' && pathname.startsWith(link.path));
                         return (
                             <Link
