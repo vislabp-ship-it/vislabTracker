@@ -16,6 +16,8 @@ export const LoginForm = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
+
         setIsLoading(true);
         setError('');
 
@@ -28,13 +30,17 @@ export const LoginForm = () => {
 
             if (res?.error) {
                 setError('ID o contraseña incorrectos');
-            } else {
+                setIsLoading(false);
+            } else if (res?.ok) {
                 router.push('/');
-                router.refresh();
+                // Don't set isLoading to false here to prevent rapid double-clicks while redirecting
+            } else {
+                setError('Error desconocido al iniciar sesión');
+                setIsLoading(false);
             }
         } catch (err) {
-            setError('Ocurrió un error al iniciar sesión');
-        } finally {
+            console.error("Login Error:", err);
+            setError('Ocurrió un error de red al iniciar sesión');
             setIsLoading(false);
         }
     };
