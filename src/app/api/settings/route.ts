@@ -1,19 +1,25 @@
 
-import { prisma } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
 export async function GET() {
     try {
-        const branches = await prisma.branch.findMany({ orderBy: { name: 'asc' } });
-        const workers = await prisma.worker.findMany({ orderBy: { name: 'asc' } });
-        const taskOwners = await prisma.taskOwner.findMany({ orderBy: { name: 'asc' } });
+        const [branchesRes, workersRes, taskOwnersRes] = await Promise.all([
+            supabase.from('Branch').select('name').order('name'),
+            supabase.from('Worker').select('name').order('name'),
+            supabase.from('TaskOwner').select('name').order('name')
+        ]);
+
+        if (branchesRes.error) throw branchesRes.error;
+        if (workersRes.error) throw workersRes.error;
+        if (taskOwnersRes.error) throw taskOwnersRes.error;
 
         return NextResponse.json({
-            branches: branches.map((b: { name: string }) => b.name),
-            workers: workers.map((w: { name: string }) => w.name),
-            taskOwners: taskOwners.map((t: { name: string }) => t.name)
+            branches: (branchesRes.data || []).map(b => b.name),
+            workers: (workersRes.data || []).map(w => w.name),
+            taskOwners: (taskOwnersRes.data || []).map(t => t.name)
         });
     } catch (error) {
         return NextResponse.json({ error: "Error fetching settings" }, { status: 500 });
@@ -29,30 +35,21 @@ export async function POST(req: Request) {
 
         const { branches, workers, taskOwners } = await req.json();
 
-        // Use a transaction to ensure atomic updates
-        await prisma.$transaction(async (tx: any) => {
-            // Delete existing
-            await tx.branch.deleteMany();
-            await tx.worker.deleteMany();
-            await tx.taskOwner.deleteMany();
+        // Sequential operations as simple replacement for Prisma transaction
+        // Delete all first
+        await Promise.all([
+            supabase.from('Branch').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+            supabase.from('Worker').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+            supabase.from('TaskOwner').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+        ]);
 
-            // Insert new ones if they exist
-            if (branches && branches.length > 0) {
-                await tx.branch.createMany({
-                    data: branches.map((name: string) => ({ name })),
-                });
-            }
-            if (workers && workers.length > 0) {
-                await tx.worker.createMany({
-                    data: workers.map((name: string) => ({ name })),
-                });
-            }
-            if (taskOwners && taskOwners.length > 0) {
-                await tx.taskOwner.createMany({
-                    data: taskOwners.map((name: string) => ({ name })),
-                });
-            }
-        });
+        // Insert new ones
+        const inserts = [];
+        if (branches?.length) inserts.push(supabase.from('Branch').insert(branches.map((name: string) => ({ name }))));
+        if (workers?.length) inserts.push(supabase.from('Worker').insert(workers.map((name: string) => ({ name }))));
+        if (taskOwners?.length) inserts.push(supabase.from('TaskOwner').insert(taskOwners.map((name: string) => ({ name }))));
+
+        await Promise.all(inserts);
 
         return NextResponse.json({ success: true });
     } catch (error: any) {

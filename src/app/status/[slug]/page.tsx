@@ -2,7 +2,7 @@
 import { StatusPageFeature } from "@/features/status/StatusPageFeature";
 import { OrderStatus } from "@/constants/status";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params;
@@ -16,19 +16,15 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     }
 
     // Fetch orders by status
-    const dbOrders = await prisma.order.findMany({
-        where: { status },
-        orderBy: { createdAt: 'desc' },
-    });
+    const { data: dbOrders, error } = await supabase
+        .from('Order')
+        .select('*')
+        .eq('status', status)
+        .order('createdAt', { ascending: false });
 
-    // Parse dates to strings to pass to client component safely
-    const serializedOrders = dbOrders.map(o => ({
-        ...o,
-        startDate: o.startDate.toISOString(),
-        deliveredAt: o.deliveredAt?.toISOString(),
-        createdAt: o.createdAt.toISOString(),
-        updatedAt: o.updatedAt.toISOString(),
-    }));
+    if (error) {
+        console.error("Error fetching orders:", error);
+    }
 
-    return <StatusPageFeature status={status} initialOrders={serializedOrders as any} />;
+    return <StatusPageFeature status={status} initialOrders={(dbOrders || []) as any} />;
 }

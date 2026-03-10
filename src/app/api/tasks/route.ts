@@ -1,22 +1,28 @@
 
-import { prisma } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const now = new Date();
-        const task = await prisma.task.create({
-            data: {
+        const now = new Date().toISOString();
+
+        const { data, error } = await supabase
+            .from('Task')
+            .insert([{
                 id: randomUUID(),
                 description: body.description,
-                daysToDeliver: body.daysToDeliver,
+                daysToDeliver: parseInt(body.daysToDeliver),
                 owner: body.owner,
                 updatedAt: now,
-            }
-        });
-        return NextResponse.json(task);
+                createdAt: now
+            }])
+            .select()
+            .single();
+
+        if (error) throw error;
+        return NextResponse.json(data);
     } catch (error: any) {
         console.error("Task error:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
@@ -25,10 +31,13 @@ export async function POST(req: Request) {
 
 export async function GET() {
     try {
-        const tasks = await prisma.task.findMany({
-            orderBy: { createdAt: 'desc' }
-        });
-        return NextResponse.json(tasks);
+        const { data, error } = await supabase
+            .from('Task')
+            .select('*')
+            .order('createdAt', { ascending: false });
+
+        if (error) throw error;
+        return NextResponse.json(data);
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
