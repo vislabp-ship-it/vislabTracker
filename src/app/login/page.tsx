@@ -1,20 +1,10 @@
 
 import { LoginForm } from "@/features/auth/LoginForm";
-import Image from "next/image";
 
 export default function LoginPage() {
     return (
         <div className="relative min-h-screen flex items-center justify-center bg-[#fcfcfd] overflow-hidden">
-            {/* Background Decor */}
-            <div className="absolute top-0 left-0 w-full h-full opacity-[0.03] grayscale pointer-events-none">
-                <Image
-                    src="/assets/login_bg.png"
-                    alt="Laboratory Background"
-                    fill
-                    className="object-cover"
-                    priority
-                />
-            </div>
+            {/* Background Decor (Image removed to prevent 400 errors) */}
 
             <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-tr from-blue-50/20 via-transparent to-purple-50/20 pointer-events-none" />
 
