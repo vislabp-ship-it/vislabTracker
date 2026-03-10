@@ -9,12 +9,12 @@ export const authOptions: NextAuthOptions = {
         CredentialsProvider({
             name: "Credentials",
             credentials: {
-                id: { label: "ID", type: "text", placeholder: "ID de usuario" },
+                username: { label: "ID", type: "text", placeholder: "ID de usuario" },
                 password: { label: "Contraseña", type: "password" }
             },
             async authorize(credentials) {
                 // Mocking user: id=admin, password=admin
-                if (credentials?.id === "admin" && credentials?.password === "admin") {
+                if (credentials?.username === "admin" && credentials?.password === "admin") {
                     return { id: "1", name: "Administrador", email: "admin@vistracker.com" };
                 }
                 return null;

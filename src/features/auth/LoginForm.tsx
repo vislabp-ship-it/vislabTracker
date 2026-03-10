@@ -23,16 +23,19 @@ export const LoginForm = () => {
 
         try {
             const res = await signIn('credentials', {
-                id,
+                username: id,
                 password,
-                callbackUrl: '/',
-                redirect: true
+                redirect: false
             });
 
-            // If redirect is true, signIn typically doesn't return much here on success 
-            // as the page initiates navigation.
             if (res?.error) {
                 setError('ID o contraseña incorrectos');
+                setIsLoading(false);
+            } else if (res?.ok) {
+                // Hard redirect for production stability
+                window.location.href = '/';
+            } else {
+                setError('Ocurrió un error inesperado');
                 setIsLoading(false);
             }
         } catch (err) {
