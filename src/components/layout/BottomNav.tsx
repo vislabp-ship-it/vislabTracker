@@ -19,9 +19,18 @@ const NAV_ITEMS = [
 export const BottomNav = () => {
     const { data: session } = useSession();
     const pathname = usePathname();
+    const [mounted, setMounted] = React.useState(false);
+
+    React.useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const isAdmin = session?.user?.email === 'admin@vistracker.com';
-    const filteredItems = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(item => item.path !== '/settings');
+    const filteredItems = (mounted && isAdmin) ? NAV_ITEMS : NAV_ITEMS.filter(item => item.path !== '/settings');
+
+    if (!mounted || pathname === '/login') {
+        return null;
+    }
 
     return (
         <div className="fixed bottom-0 left-0 right-0 z-50 block lg:hidden">

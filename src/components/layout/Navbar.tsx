@@ -7,14 +7,27 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { NAV_LINKS } from '@/constants/status';
 import { Eye, LogOut, User } from 'lucide-react';
-import { useSession } from 'next-auth/react';
+import { useSession, signOut } from 'next-auth/react';
 
 export const Navbar = () => {
     const { data: session } = useSession();
     const pathname = usePathname();
+    const [mounted, setMounted] = React.useState(false);
+
+    React.useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const isAdmin = session?.user?.email === 'admin@vistracker.com';
-    const filteredLinks = isAdmin ? NAV_LINKS : NAV_LINKS.filter(link => link.path !== '/settings');
+    const filteredLinks = (mounted && isAdmin) ? NAV_LINKS : NAV_LINKS.filter(link => link.path !== '/settings');
+
+    const handleLogout = () => {
+        signOut({ callbackUrl: '/login' });
+    };
+
+    if (!mounted || pathname === '/login') {
+        return null;
+    }
 
     return (
         <nav className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white/80 backdrop-blur-md">
@@ -57,7 +70,11 @@ export const Navbar = () => {
                     <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
                         <User className="h-5 w-5 text-gray-500" />
                     </div>
-                    <button className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all duration-200">
+                    <button
+                        onClick={handleLogout}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all duration-200"
+                        title="Cerrar Sesión"
+                    >
                         <LogOut className="h-5 w-5" />
                     </button>
                 </div>
