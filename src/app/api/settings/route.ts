@@ -39,21 +39,31 @@ export async function POST(req: Request) {
 
         const { branches, workers, taskOwners } = await req.json();
 
-        // Sequential operations as simple replacement for Prisma transaction
-        // Delete all first
+        // Sequential operations: Clear existing data and insert new ones
+        // Using a more reliable way to clear tables in Supabase
         await Promise.all([
-            supabase.from('Branch').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-            supabase.from('Worker').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-            supabase.from('TaskOwner').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+            supabase.from('Branch').delete().filter('id', 'neq', '00000000-0000-0000-0000-000000000000'),
+            supabase.from('Worker').delete().filter('id', 'neq', '00000000-0000-0000-0000-000000000000'),
+            supabase.from('TaskOwner').delete().filter('id', 'neq', '00000000-0000-0000-0000-000000000000')
         ]);
 
         // Insert new ones
         const inserts = [];
-        if (branches?.length) inserts.push(supabase.from('Branch').insert(branches.map((name: string) => ({ name }))));
-        if (workers?.length) inserts.push(supabase.from('Worker').insert(workers.map((name: string) => ({ name }))));
-        if (taskOwners?.length) inserts.push(supabase.from('TaskOwner').insert(taskOwners.map((name: string) => ({ name }))));
+        if (branches && branches.length > 0) {
+            inserts.push(supabase.from('Branch').insert(branches.map((name: string) => ({ name }))));
+        }
+        if (workers && workers.length > 0) {
+            inserts.push(supabase.from('Worker').insert(workers.map((name: string) => ({ name }))));
+        }
+        if (taskOwners && taskOwners.length > 0) {
+            inserts.push(supabase.from('TaskOwner').insert(taskOwners.map((name: string) => ({ name }))));
+        }
 
-        await Promise.all(inserts);
+        const results = await Promise.all(inserts);
+
+        // Final check for errors in any of the inserts
+        const firstError = results.find(r => r.error);
+        if (firstError) throw firstError.error;
 
         return NextResponse.json({ success: true });
     } catch (error: any) {
