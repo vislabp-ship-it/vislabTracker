@@ -38,7 +38,7 @@ export default function EntryPage() {
 
     // Fetch dynamic options
     useEffect(() => {
-        fetch('/api/settings')
+        fetch('/api/settings', { cache: 'no-store' })
             .then(res => res.json())
             .then(data => {
                 if (!data.error) {
@@ -50,6 +50,7 @@ export default function EntryPage() {
                     if (data.taskOwners?.length > 0) setTaskData(prev => ({ ...prev, owner: data.taskOwners[0] }));
                 }
             })
+            .catch(err => console.error("Error loading settings:", err))
             .finally(() => setIsLoadingSettings(false));
     }, []);
 

@@ -20,6 +20,10 @@ export async function GET() {
             branches: (branchesRes.data || []).map(b => b.name),
             workers: (workersRes.data || []).map(w => w.name),
             taskOwners: (taskOwnersRes.data || []).map(t => t.name)
+        }, {
+            headers: {
+                'Cache-Control': 'no-store, max-age=0',
+            }
         });
     } catch (error) {
         return NextResponse.json({ error: "Error fetching settings" }, { status: 500 });
