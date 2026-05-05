@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   description: "Sistema de tracker de órdenes para lentes de contacto",
 };
 
+import { Providers } from "@/components/providers/Providers";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -30,11 +32,13 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#fcfcfd] flex min-h-screen`}
       >
-        <Sidebar />
-        <main className="flex-1 min-w-0 pb-24 lg:pb-0">
-          {children}
-        </main>
-        <BottomNav />
+        <Providers>
+          <Sidebar />
+          <main className="flex-1 min-w-0 pb-24 lg:pb-0">
+            {children}
+          </main>
+          <BottomNav />
+        </Providers>
       </body>
     </html>
   );
