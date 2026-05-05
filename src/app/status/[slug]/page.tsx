@@ -1,8 +1,8 @@
-
 import { StatusPageFeature } from "@/features/status/StatusPageFeature";
 import { OrderStatus } from "@/constants/status";
 import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { prisma } from "@/lib/prisma";
+import type { Order } from "@/types/order";
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params;
@@ -15,16 +15,26 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         return notFound();
     }
 
-    // Fetch orders by status
-    const { data: dbOrders, error } = await supabase
-        .from('Order')
-        .select('*')
-        .eq('status', status)
-        .order('createdAt', { ascending: false });
+    // Fetch orders by status using Prisma
+    const whereClause: any = {
+        status: status
+    };
 
-    if (error) {
-        console.error("Error fetching orders:", error);
+    // If delivered, only show for 1 week
+    if (status === OrderStatus.DELIVERED) {
+        const oneWeekAgo = new Date();
+        oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+        whereClause.deliveredAt = {
+            gte: oneWeekAgo
+        };
     }
 
-    return <StatusPageFeature status={status} initialOrders={(dbOrders || []) as any} />;
+    const dbOrders = await prisma.order.findMany({
+        where: whereClause,
+        orderBy: {
+            createdAt: 'desc'
+        }
+    });
+
+    return <StatusPageFeature status={status} initialOrders={dbOrders as Order[]} />;
 }

@@ -1,15 +1,15 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Order, Task } from '@/types/order';
 import { OrderCard } from '@/components/orders/OrderCard';
-import { OrderStatus, STATUS_LABELS, STATUS_ORDER } from '@/constants/status';
+import { OrderStatus, STATUS_LABELS, STATUS_ORDER, ALLOWED_TRANSITIONS } from '@/constants/status';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import {
     Plus, ListTodo, Layers, Timer, Trash2,
-    AlertCircle, TrendingUp, Loader2
+    AlertCircle, TrendingUp, Loader2, ChevronDown, ChevronUp
 } from 'lucide-react';
 import {
     DragDropContext,
@@ -17,12 +17,100 @@ import {
     Draggable,
     DropResult
 } from '@hello-pangea/dnd';
-import { ALLOWED_TRANSITIONS } from '@/constants/status';
+import { motion, AnimatePresence } from 'framer-motion';
+
+const StatusSection = ({ 
+    status, 
+    orders, 
+    onDeleteOrder, 
+    onUpdateObservations, 
+    onUpdateStatus 
+}: { 
+    status: OrderStatus, 
+    orders: Order[], 
+    onDeleteOrder: (id: string) => void,
+    onUpdateObservations: (id: string, obs: string) => Promise<boolean | void>,
+    onUpdateStatus: (id: string, newStatus: OrderStatus) => Promise<void>
+}) => {
+    const [isOpen, setIsOpen] = useState(true);
+
+    return (
+        <div className="space-y-4">
+            <button 
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full flex items-center justify-between px-6 py-4 rounded-3xl bg-white shadow-sm ring-1 ring-black/5 hover:bg-gray-50 transition-all group"
+            >
+                <div className="flex items-center gap-4">
+                    <div className={cn(
+                        "h-3 w-3 rounded-full transition-all group-hover:scale-125",
+                        status === OrderStatus.PENDING ? "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)]" :
+                        status === OrderStatus.REWORKS ? "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]" : 
+                        "bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.4)]"
+                    )} />
+                    <h2 className="text-lg font-black text-gray-900 uppercase tracking-tight">{STATUS_LABELS[status]}</h2>
+                    <span className="bg-gray-100 text-gray-500 text-[11px] font-black px-3 py-1 rounded-full">{orders.length}</span>
+                </div>
+                {isOpen ? <ChevronUp className="h-5 w-5 text-gray-400" /> : <ChevronDown className="h-5 w-5 text-gray-400" />}
+            </button>
+
+            <AnimatePresence>
+                {isOpen && (
+                    <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.3 }}
+                        className="overflow-hidden"
+                    >
+                        <Droppable droppableId={`droppable-${status}`}>
+                            {(provided) => (
+                                <div
+                                    {...provided.droppableProps}
+                                    ref={provided.innerRef}
+                                    className="flex flex-col gap-3 p-2 rounded-[2.5rem] bg-gray-50/30 border-2 border-dashed border-gray-100 min-h-[100px]"
+                                >
+                                    {orders.map((order, index) => (
+                                        <Draggable key={order.id} draggableId={order.id} index={index}>
+                                            {(provided) => (
+                                                <div
+                                                    ref={provided.innerRef}
+                                                    {...provided.draggableProps}
+                                                    style={{ ...provided.draggableProps.style }}
+                                                >
+                                                    <OrderCard
+                                                        order={order}
+                                                        onDelete={onDeleteOrder}
+                                                        onUpdateObservations={onUpdateObservations}
+                                                        onUpdateStatus={onUpdateStatus}
+                                                        dragHandleProps={provided.dragHandleProps}
+                                                    />
+                                                </div>
+                                            )}
+                                        </Draggable>
+                                    ))}
+                                    {provided.placeholder}
+                                </div>
+                            )}
+                        </Droppable>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+};
 
 export const DashboardPage = () => {
     const [orders, setOrders] = useState<Order[]>([]);
     const [tasks, setTasks] = useState<Task[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+
+    const ordersByStatus = useMemo(() => {
+        const grouped: Partial<Record<OrderStatus, Order[]>> = {};
+        for (const order of orders) {
+            (grouped[order.status] ||= []).push(order);
+        }
+        return grouped;
+    }, [orders]);
 
     const fetchData = async () => {
         try {
@@ -70,7 +158,6 @@ export const DashboardPage = () => {
         // Change status across lists
         const allowed = ALLOWED_TRANSITIONS[sourceStatus]?.includes(destStatus);
 
-        // If they drop it in PENDING and it was INICIO... wait INICIO is just the /ingreso form.
         if (allowed) {
             handleUpdateStatus(draggableId, destStatus);
         } else {
@@ -197,55 +284,21 @@ export const DashboardPage = () => {
 
                 <DragDropContext onDragEnd={onDragEnd}>
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-
-                        <section className="lg:col-span-8 space-y-10">
-                            {STATUS_ORDER.filter(s => s !== OrderStatus.DELIVERED).map(status => {
-                                const statusOrders = orders.filter(o => o.status === status);
-                                return (
-                                    <div key={status} className="space-y-4">
-                                        <div className="flex items-center justify-between px-2">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-3 w-3 rounded-full bg-blue-500" />
-                                                <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">{STATUS_LABELS[status]}</h2>
-                                                <span className="bg-gray-100 text-gray-500 text-[10px] font-black px-2 py-0.5 rounded-full">{statusOrders.length}</span>
-                                            </div>
-                                        </div>
-
-                                        <Droppable droppableId={`droppable-${status}`}>
-                                            {(provided) => (
-                                                <div
-                                                    {...provided.droppableProps}
-                                                    ref={provided.innerRef}
-                                                    className="flex flex-col gap-3 p-2 rounded-[2.5rem] bg-gray-50/50 border-2 border-dashed border-gray-100 min-h-[100px]"
-                                                >
-                                                    {statusOrders.map((order, index) => (
-                                                        <Draggable key={order.id} draggableId={order.id} index={index}>
-                                                            {(provided) => (
-                                                                <div
-                                                                    ref={provided.innerRef}
-                                                                    {...provided.draggableProps}
-                                                                    style={{ ...provided.draggableProps.style }}
-                                                                >
-                                                                    <OrderCard
-                                                                        order={order}
-                                                                        onDelete={handleDeleteOrder}
-                                                                        onUpdateObservations={handleUpdateObservations}
-                                                                        onUpdateStatus={handleUpdateStatus}
-                                                                        dragHandleProps={provided.dragHandleProps}
-                                                                    />
-                                                                </div>
-                                                            )}
-                                                        </Draggable>
-                                                    ))}
-                                                    {provided.placeholder}
-                                                </div>
-                                            )}
-                                        </Droppable>
-                                    </div>
-                                );
-                            })}
+                        {/* Columna 1: Órdenes agrupadas */}
+                        <section className="lg:col-span-8 space-y-6">
+                            {STATUS_ORDER.filter(s => s !== OrderStatus.DELIVERED).map(status => (
+                                <StatusSection 
+                                    key={status}
+                                    status={status}
+                                    orders={ordersByStatus[status] || []}
+                                    onDeleteOrder={handleDeleteOrder}
+                                    onUpdateObservations={handleUpdateObservations}
+                                    onUpdateStatus={handleUpdateStatus}
+                                />
+                            ))}
                         </section>
 
+                        {/* Columna 2: Tareas */}
                         <aside className="lg:col-span-4 lg:sticky lg:top-28">
                             <div className="flex items-center gap-3 mb-6 px-2">
                                 <ListTodo className="h-6 w-6 text-purple-500 opacity-60" />

@@ -1,40 +1,69 @@
 
-import { supabase } from "@/lib/supabase";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { OrderStatus } from "@/constants/status";
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+const OrderPatchSchema = z.object({
+    status: z.nativeEnum(OrderStatus).optional(),
+    observations: z.string().trim().max(2000).optional(),
+}).strict();
+
+function toErrorMessage(err: unknown) {
+    if (err instanceof Error) return err.message;
+    return "Unknown error";
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params;
-        const { error } = await supabase
-            .from('Order')
-            .delete()
-            .eq('id', id);
-
-        if (error) throw error;
+        await prisma.order.delete({ where: { id } });
         return NextResponse.json({ success: true });
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+    } catch (err: unknown) {
+        return NextResponse.json({ error: toErrorMessage(err) }, { status: 500 });
     }
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params;
-        const body = await req.json();
+        const body = OrderPatchSchema.safeParse(await req.json());
+        if (!body.success) {
+            return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+        }
 
-        const { data, error } = await supabase
-            .from('Order')
-            .update({
-                ...body,
-                updatedAt: new Date().toISOString(),
-            })
-            .eq('id', id)
-            .select()
-            .single();
+        const updateData: Record<string, unknown> = {};
 
-        if (error) throw error;
-        return NextResponse.json(data);
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        if (body.data.status) {
+            updateData.status = body.data.status;
+            if (body.data.status === OrderStatus.DELIVERED) {
+                updateData.deliveredAt = new Date();
+            }
+        }
+
+        if (typeof body.data.observations === "string") {
+            updateData.observations = body.data.observations;
+        }
+
+        const updated = await prisma.order.update({
+            where: { id },
+            data: updateData,
+            select: {
+                id: true,
+                orderNumber: true,
+                branch: true,
+                invoice: true,
+                startDate: true,
+                status: true,
+                observations: true,
+                deliveredAt: true,
+                createdAt: true,
+                updatedAt: true,
+            },
+        });
+
+        return NextResponse.json(updated);
+    } catch (err: unknown) {
+        return NextResponse.json({ error: toErrorMessage(err) }, { status: 500 });
     }
 }

@@ -1,73 +1,101 @@
 
-import { supabase } from "@/lib/supabase";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { z } from "zod";
+
+const SettingsSchema = z.object({
+    branches: z.array(z.string()).default([]),
+    workers: z.array(z.string()).default([]),
+    taskOwners: z.array(z.string()).default([]),
+}).strict();
+
+function normalizeNames(items: string[]) {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of items) {
+        const value = String(raw || "").trim();
+        if (!value) continue;
+        const key = value.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(value);
+        if (out.length >= 200) break;
+    }
+    return out;
+}
+
+async function syncNames(
+    model: "branch" | "worker" | "taskOwner",
+    names: string[]
+) {
+    // Obtener existentes
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const existing = await (prisma[model] as any).findMany({ select: { name: true } }) as { name: string }[];
+    const existingNames = new Set(existing.map((r) => r.name.toLowerCase()));
+    const desiredNames = new Set(names.map((n) => n.toLowerCase()));
+
+    const toInsert = names.filter((n) => !existingNames.has(n.toLowerCase()));
+    const toDelete = existing
+        .map((r) => r.name)
+        .filter((n) => !desiredNames.has(n.toLowerCase()));
+
+    if (toDelete.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (prisma[model] as any).deleteMany({ where: { name: { in: toDelete } } });
+    }
+
+    if (toInsert.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (prisma[model] as any).createMany({
+            data: toInsert.map((name) => ({ name })),
+            skipDuplicates: true,
+        });
+    }
+}
 
 export async function GET() {
     try {
-        const [branchesRes, workersRes, taskOwnersRes] = await Promise.all([
-            supabase.from('Branch').select('name').order('name'),
-            supabase.from('Worker').select('name').order('name'),
-            supabase.from('TaskOwner').select('name').order('name')
+        const [branches, workers, taskOwners] = await Promise.all([
+            prisma.branch.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+            prisma.worker.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+            prisma.taskOwner.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
         ]);
 
-        if (branchesRes.error) throw branchesRes.error;
-        if (workersRes.error) throw workersRes.error;
-        if (taskOwnersRes.error) throw taskOwnersRes.error;
-
         return NextResponse.json({
-            branches: (branchesRes.data || []).map(b => b.name),
-            workers: (workersRes.data || []).map(w => w.name),
-            taskOwners: (taskOwnersRes.data || []).map(t => t.name)
+            branches: branches.map((b) => b.name),
+            workers: workers.map((w) => w.name),
+            taskOwners: taskOwners.map((t) => t.name),
         }, {
-            headers: {
-                'Cache-Control': 'no-store, max-age=0',
-            }
+            headers: { "Cache-Control": "no-store, max-age=0" },
         });
-    } catch (error) {
+    } catch (err: unknown) {
+        console.error("Error fetching settings:", err);
         return NextResponse.json({ error: "Error fetching settings" }, { status: 500 });
     }
 }
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || session.user?.email !== 'admin@vistracker.com') {
-            return new NextResponse("Unauthorized", { status: 401 });
+
+        const parsed = SettingsSchema.safeParse(await req.json());
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
         }
 
-        const { branches, workers, taskOwners } = await req.json();
+        const branches = normalizeNames(parsed.data.branches);
+        const workers = normalizeNames(parsed.data.workers);
+        const taskOwners = normalizeNames(parsed.data.taskOwners);
 
-        // Sequential operations: Clear existing data and insert new ones
-        // Using a more reliable way to clear tables in Supabase
         await Promise.all([
-            supabase.from('Branch').delete().filter('id', 'neq', '00000000-0000-0000-0000-000000000000'),
-            supabase.from('Worker').delete().filter('id', 'neq', '00000000-0000-0000-0000-000000000000'),
-            supabase.from('TaskOwner').delete().filter('id', 'neq', '00000000-0000-0000-0000-000000000000')
+            syncNames("branch", branches),
+            syncNames("worker", workers),
+            syncNames("taskOwner", taskOwners),
         ]);
 
-        // Insert new ones
-        const inserts = [];
-        if (branches && branches.length > 0) {
-            inserts.push(supabase.from('Branch').insert(branches.map((name: string) => ({ name }))));
-        }
-        if (workers && workers.length > 0) {
-            inserts.push(supabase.from('Worker').insert(workers.map((name: string) => ({ name }))));
-        }
-        if (taskOwners && taskOwners.length > 0) {
-            inserts.push(supabase.from('TaskOwner').insert(taskOwners.map((name: string) => ({ name }))));
-        }
-
-        const results = await Promise.all(inserts);
-
-        // Final check for errors in any of the inserts
-        const firstError = results.find(r => r.error);
-        if (firstError) throw firstError.error;
-
         return NextResponse.json({ success: true });
-    } catch (error: any) {
-        console.error("Settings error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+    } catch (err: unknown) {
+        console.error("Settings error:", err);
+        const message = err instanceof Error ? err.message : "Unknown error";
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }

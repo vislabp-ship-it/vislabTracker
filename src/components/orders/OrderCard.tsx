@@ -8,13 +8,14 @@ import { Save, Calendar, Landmark, ReceiptText, Trash2, ChevronDown, ChevronUp, 
 import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ALLOWED_TRANSITIONS, OrderStatus, STATUS_LABELS } from '@/constants/status';
+import type { DraggableProvidedDragHandleProps } from '@hello-pangea/dnd';
 
 interface OrderCardProps {
     order: Order;
     onUpdateObservations?: (id: string, obs: string) => Promise<boolean | void>;
     onDelete?: (id: string) => void;
     onUpdateStatus?: (id: string, newStatus: OrderStatus) => Promise<void>;
-    dragHandleProps?: any;
+    dragHandleProps?: DraggableProvidedDragHandleProps | null;
 }
 
 export const OrderCard = ({ order, onUpdateObservations, onDelete, onUpdateStatus, dragHandleProps }: OrderCardProps) => {
