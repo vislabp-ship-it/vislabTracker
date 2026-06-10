@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev",
+    "generate": "prisma generate",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -12,15 +13,13 @@
     "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^5.2.2",
     "@prisma/client": "^5.22.0",
-    "@supabase/auth-helpers-nextjs": "^0.15.0",
-    "@supabase/supabase-js": "^2.99.0",
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.35.2",
     "lucide-react": "^0.577.0",
-    "next": "^15.5.12",
+    "next": "^16.2.4",
     "next-auth": "^4.24.14",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -43,5 +42,8 @@
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "postcss": "^8.5.10"
   }
 }

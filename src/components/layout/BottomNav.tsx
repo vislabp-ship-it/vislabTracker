@@ -4,6 +4,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import { Home, Plus, BarChart3, Settings, Search } from 'lucide-react';
 
@@ -17,18 +18,22 @@ const NAV_ITEMS = [
 
 export const BottomNav = () => {
     const pathname = usePathname();
+    const { data: session } = useSession();
     const [mounted, setMounted] = React.useState(false);
 
     React.useEffect(() => {
         setMounted(true);
     }, []);
 
-    const isAdmin = true;
-    const filteredItems = (mounted && isAdmin) ? NAV_ITEMS : NAV_ITEMS.filter(item => item.path !== '/settings');
+    // No role filtering
+    const filteredItems = mounted ? NAV_ITEMS : [];
 
     if (!mounted) {
         return null;
     }
+
+    // Hide on login or register pages
+    if (pathname === '/login' || pathname === '/register') return null;
 
     return (
         <div className="fixed bottom-0 left-0 right-0 z-50 block lg:hidden">

@@ -6,6 +6,7 @@ import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Eye, Lock, Mail, Loader2, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -103,6 +104,15 @@ export default function LoginPage() {
                             )}
                         </button>
                     </form>
+
+                    <div className="mt-8 text-center">
+                        <p className="text-sm font-medium text-gray-400">
+                            ¿No tienes una cuenta?{' '}
+                            <Link href="/register" className="text-blue-600 font-black hover:underline">
+                                Regístrate aquí
+                            </Link>
+                        </p>
+                    </div>
                 </div>
 
                 <p className="text-center mt-8 text-sm font-medium text-gray-400">
