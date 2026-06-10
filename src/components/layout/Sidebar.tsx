@@ -1,8 +1,10 @@
+
 'use client';
 
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSession, signOut } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import { NAV_LINKS } from '@/constants/status';
 import {
@@ -18,6 +20,7 @@ import {
     RotateCcw,
     CheckCircle2,
     Settings,
+    LogOut,
     LucideIcon
 } from 'lucide-react';
 
@@ -36,18 +39,24 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 export const Sidebar = () => {
     const pathname = usePathname();
+    const { data: session } = useSession();
     const [mounted, setMounted] = React.useState(false);
 
     React.useEffect(() => {
         setMounted(true);
     }, []);
 
-    const isAdmin = true;
+    const userRole = (session?.user as any)?.role || 'PRODUCCION';
+    const isAdmin = userRole === 'ADMIN';
+    const userName = session?.user?.name || 'Usuario';
+
     const filteredLinks = (mounted && isAdmin) ? NAV_LINKS : NAV_LINKS.filter(link => link.path !== '/settings');
 
     if (!mounted) {
         return null;
     }
+
+    if (pathname === '/login' || pathname === '/register') return null;
 
     return (
         <aside className="hidden lg:flex flex-col w-[280px] h-screen border-r border-gray-100 bg-white/80 backdrop-blur-2xl shrink-0 sticky top-0 shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-40 transition-all duration-300">
@@ -93,24 +102,29 @@ export const Sidebar = () => {
                                 strokeWidth={isActive ? 2.5 : 2} 
                             />
                             <span className="relative z-10">{link.label}</span>
-                            
-                            {/* Hover glow effect */}
-                            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] pointer-events-none" />
                         </Link>
                     );
                 })}
             </div>
 
-            <div className="p-6 shrink-0 mt-auto">
-                <div className="flex items-center gap-4 p-4 rounded-3xl bg-gray-50 border border-gray-100 hover:border-gray-200 transition-colors cursor-pointer group">
-                    <div className="h-12 w-12 rounded-full bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center group-hover:shadow-md transition-all">
-                        <User className="h-6 w-6 text-gray-600" />
+            <div className="p-6 shrink-0 mt-auto space-y-4">
+                <div className="flex items-center gap-4 p-4 rounded-3xl bg-gray-50 border border-gray-100 transition-colors group">
+                    <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center border border-blue-100 shadow-sm">
+                        <User className="h-5 w-5 text-blue-600" />
                     </div>
                     <div className="flex-1 overflow-hidden">
-                        <p className="text-sm font-bold text-gray-900 truncate">Usuario General</p>
-                        <p className="text-xs font-medium text-blue-600 truncate">Administrador</p>
+                        <p className="text-sm font-black text-gray-900 truncate uppercase tracking-tight">{userName}</p>
+                        <p className="text-[10px] font-black text-blue-600 truncate uppercase tracking-widest">{userRole}</p>
                     </div>
                 </div>
+
+                <button 
+                    onClick={() => signOut({ callbackUrl: '/login' })}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3.5 text-sm font-bold text-red-500 bg-red-50/50 hover:bg-red-50 rounded-2xl border border-red-100/50 transition-all active:scale-[0.98]"
+                >
+                    <LogOut className="h-4 w-4" />
+                    Cerrar Sesión
+                </button>
             </div>
         </aside>
     );

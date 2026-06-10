@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,7 +8,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// This table has subclasses and requires additional setup for migrations. Visit https://pris.ly/d/table-inheritance for more info.
 model tenants {
   id         String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
   name       String?
@@ -59,11 +59,18 @@ model TaskOwner {
   name String @unique
 }
 
+enum Role {
+  ADMIN
+  CALIDAD
+  PRODUCCION
+  GERENCIA
+}
+
 model User {
-  id        String              @id @default(uuid())
-  email     String              @unique
+  id        String   @id @default(uuid())
+  email     String   @unique
   password  String
-  role      Unsupported("Role") @default(dbgenerated("'CLIENTE'::\"Role\""))
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  role      Role     @default(PRODUCCION)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

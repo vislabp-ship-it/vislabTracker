@@ -23,6 +23,8 @@ export const OrderCard = ({ order, onUpdateObservations, onDelete, onUpdateStatu
     const [observations, setObservations] = useState(order.observations || '');
     const [isSaving, setIsSaving] = useState(false);
 
+    const isDelivered = order.status === OrderStatus.DELIVERED;
+
     // Simple day calculation for urgency
     const getDaysRemaining = () => {
         const start = new Date(order.startDate);
@@ -30,9 +32,18 @@ export const OrderCard = ({ order, onUpdateObservations, onDelete, onUpdateStatu
         return 3 - diff;
     };
 
+    const getDaysSinceDelivered = () => {
+        if (!order.deliveredAt) return 0;
+        const delivered = new Date(order.deliveredAt);
+        const diff = Math.floor((new Date().getTime() - delivered.getTime()) / (1000 * 3600 * 24));
+        return diff;
+    };
+
     const daysRemaining = getDaysRemaining();
+    const daysSinceDelivered = getDaysSinceDelivered();
 
     const getUrgencyColor = (days: number) => {
+        if (isDelivered) return 'bg-emerald-500 text-white border-emerald-600';
         if (days === 0) return 'bg-red-500 text-white border-red-600';
         if (days === 1) return 'bg-amber-400 text-amber-950 border-amber-500';
         if (days === 2) return 'bg-blue-500 text-white border-blue-600';
@@ -98,7 +109,7 @@ export const OrderCard = ({ order, onUpdateObservations, onDelete, onUpdateStatu
                         "flex h-7 w-12 md:h-8 md:w-14 items-center justify-center rounded-lg font-black text-xs border shadow-sm flex-shrink-0",
                         statusColor
                     )}>
-                        {daysRemaining}d
+                        {isDelivered ? `+${daysSinceDelivered}d` : `${daysRemaining}d`}
                     </div>
 
                     <div className="flex-shrink-0">
